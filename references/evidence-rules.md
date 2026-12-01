@@ -27,7 +27,7 @@
 | `section` | 论文自身的章节编号与标题原文。不要自创章节名。 |
 | `locator_type` | `page` / `section_para` / `table` / `figure` / `equation` / `caption` / `footnote` / `abstract` / `appendix` / `reference` |
 | `locator` | 精确定位串，见下节。 |
-| `quote` | 逐字引文（≤30 词/40 字），省略处用 `…`。表/图类可省，用 `excerpt` 代替。 |
+| `quote` | **逐字片段**：必须是该页提取文本的子串，≤30 词/40 字。不得用 `…` 拼接、不得把符号转写成词（`β`→`beta`、`λ`→`lambda`）。表/图/公式填 `null`，改用 `excerpt` + locator。 |
 | `excerpt` | 足以认出该位置的最小片段（表头+行名、图注首句、公式编号）。 |
 | `support` | 这条锚点支持哪一条论断的哪一部分。空泛写"支持结论"等于没写。 |
 | `verification` | `verified` / `uncertain` / `unverified` |
@@ -104,6 +104,8 @@
 
 只写"未找到"不合格。`scope` 要具体到章节与表号。
 
+**`not_reported` 的门槛是"搜过"，不是"没读"。** 时间不够、跳过附录、没打开某一节，都不能写成 `not_reported`——那会凭空造出一份不存在的搜索记录。这类情况改用：`status=partial` + 在 `uncertainties` 列出未覆盖章节 + `status_reason` 写明停止点 + `change_record` 记一条 `stop`。判据很简单：说不出搜索范围和关键词，就是没读。
+
 ## 八、冲突处理
 
 原文自相矛盾（正文 vs 表格、摘要 vs 结果、正文前后不一致）时：
@@ -131,7 +133,15 @@
 ## 十、复核循环（低成本做法）
 
 ```bash
-pdftotext -layout -f 6 -l 6 paper.pdf - | sed -n '1,60p'   # 只重开该页
+sed -n '1,60p' /app/work/pages/p06.txt      # 只重开该页，不要重新提取
 ```
 
 按页批量复核：把同一页的所有证据聚在一起，一次打开该页核对全部，比逐条重开省一个数量级的时间。
+
+**引文用机检，不要靠眼睛：**
+
+```bash
+python /skills/weekly-skill/scripts/check_quotes.py /app/output/result.json --pages /app/work/pages
+```
+
+它把每条 `quote` 规范化后与对应页文本做子串比对，转述、省略号拼接、符号转写都会失败。表/图/公式的 `quote: null` 不参与比对，但要保证 `excerpt` 与 locator 足以定位。

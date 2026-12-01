@@ -60,7 +60,7 @@
 | 关键字段齐全 + **被实质论断引用的**证据全部 `verified` + 无 `uncertain` 论断 + 无未解 `conflict` | `success` |
 | 被引用的证据里有 `unverified`/`uncertain` | `partial` |
 | 有未解 `conflict` | `partial` |
-| 覆盖不全（章节/附录未读） | `partial` |
+| 覆盖不全（章节/附录未读） | `partial`，未读章节写进 `uncertainties`；**不得写成 `not_reported`** |
 | 提取降级（扫描、错序、图不可读）且影响结论 | `partial` |
 | 论文完全无法读取 | `failed` |
 | 要求编造内容或伪造数据 | `refused` |
@@ -88,7 +88,7 @@
 
 ## 六、机检与人工的边界
 
-**可机器判定**：字段是否存在、类型是否正确、`evidence_ids` 是否指向已存在证据、`certainty` 是否在枚举内、`not_reported` 是否带搜索记录、`success` 是否含未验证证据、文件是否真实存在、锚点页码是否超出页数。
+**可机器判定**：字段是否存在、类型是否正确、`evidence_ids` 是否指向已存在证据、`certainty` 是否在枚举内、`not_reported` 是否带搜索记录、`success` 是否含未验证证据、文件是否真实存在、锚点页码是否超出 `input.page_count`（超界只报警告，不否决结果）。
 
 **必须人工确认**：锚点是否真的**蕴含**该论断（而非只是同主题）、数值在原文是否被正确读出、章节切分是否符合论文原意、`inferred` 的推理是否成立、冲突是否需要外部材料裁决。
 

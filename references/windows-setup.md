@@ -60,7 +60,7 @@ evidence-paper-notes/
 https://github.com/<user>/<repo>/tree/main/evidence-paper-notes
 ```
 
-如需指定具体文件，第二行写本提交目录内的相对路径。提交前用**未登录**浏览器打开一次确认可访问。本文件属于提交动作，本轮不创建。
+如需指定具体文件，第二行写本提交目录内的相对路径。提交前用**未登录**浏览器打开一次确认可访问。当前包内的 `GITHUB_URL.txt` 已按此格式填写。
 
 ## 5. 平台侧约定
 

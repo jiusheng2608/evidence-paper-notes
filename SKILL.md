@@ -21,9 +21,10 @@ description: 把论文 PDF 变成证据可追溯的研究卡片，按论文自�
 **固定启动顺序，不得跳步：**
 
 1. 读 `/input/task.md`：明确本题到底要哪些字段、什么粒度、什么语言。
-2. 读 `/input/case.json`：取出 `case_id` 与 `output_contract`。**逐字保留** contract 的全部字段名、层级与取值约束；本 Skill 的字段表只是兜底，不得覆盖官方 contract。字段映射规则见 [references/output-schema.md](references/output-schema.md)。
-3. 读 `environment/resources.yaml`：确认哪些提取/渲染/OCR 工具**真实存在**。本文档提到某工具不等于环境里有它。
-4. 以上三步完成后才打开论文。任何"凭案例标签推测论文内容"的做法都是伪造。
+2. 把 task.md 的显式要求抄成 3–8 条清单，写进 `/app/work/task_checklist.md`，每条注明落到哪个 contract 字段或规范区块。**这是"完成度"的验收单**：contract 只声明字段，不保证回答了题目真正问的东西。清单里出现 contract 没有的要求时，优先映射到语义最接近的官方字段；实在没有，就写进 `paper_note.md` 并在 `status_reason` 说明。
+3. 读 `/input/case.json`：取出 `case_id` 与 `output_contract`。**逐字保留** contract 的全部字段名、层级与取值约束；本 Skill 的字段表只是兜底，不得覆盖官方 contract。字段映射规则见 [references/output-schema.md](references/output-schema.md)。
+4. 读 `environment/resources.yaml`：确认哪些提取/渲染/OCR 工具**真实存在**。本文档提到某工具不等于环境里有它。
+5. 以上四步完成后才打开论文。任何"凭案例标签推测论文内容"的做法都是伪造。
 
 ## 二、工作流
 
@@ -75,34 +76,61 @@ python /skills/weekly-skill/scripts/init_result.py --case /input/case.json --out
 
 ### 步骤 1 — 文档体检（约 2 次请求）
 
-只读元信息，不要整篇塞进上下文。
+只读元信息，不要整篇塞进上下文。先固定变量，不要用未定义的空变量：
 
 ```bash
-# 页数、加密、页面尺寸
-pdfinfo "$PDF" 2>/dev/null || python -c "import fitz,sys;d=fitz.open(sys.argv[1]);print(d.page_count, d.is_encrypted)" "$PDF"
-# 前 3 页看有没有文本层、是否双栏错序
-pdftotext -layout -f 1 -l 3 "$PDF" - | head -120
-# 全量落盘，后续只按需切片读取
-pdftotext -layout "$PDF" /app/work/full.txt
+PDF=/input/<实际文件名>.pdf        # 从 task.md 或 case.json 取，不要猜
+pdfinfo "$PDF" 2>/dev/null | grep -E "Pages|Page size|Encrypted"
+```
+
+**先判断单栏还是双栏——这决定后续所有文本的来源，不能省：**
+
+```bash
+pdftotext -f 1 -l 2 "$PDF" - | head -60           # 默认模式：按栏阅读顺序
+pdftotext -layout -f 1 -l 2 "$PDF" - | head -60   # 版面模式：保留列位置
+```
+
+判据：默认模式句子连贯，而 `-layout` 出现"左栏句子 + 右栏句子"拼在同一行、或行尾断在半句——这就是双栏。
+
+| 版面 | 正文与引文用 | 表格 / 公式用 |
+|---|---|---|
+| 单栏 | `pdftotext`（默认） | `pdftotext -layout -f N -l N` |
+| 双栏 | `pdftotext`（默认），**不要用 `-layout`** | `pdftotext -layout -f N -l N`，必要时加 `-x/-W` 裁单栏 |
+| 扫描 / 无文本层 | 渲染 PNG + 资源清单里的 OCR | 同左 |
+
+**按页落盘**（切片读取和引文机检都要用）：
+
+```bash
+mkdir -p /app/work/pages
+for i in $(seq 1 <PAGES>); do pdftotext -f $i -l $i "$PDF" /app/work/pages/p$(printf %02d $i).txt; done
 ```
 
 体检必须回答并写进 `input` 区块：页数、语言、有无文本层、是否有扫描页、是否加密、是否双栏、图表公式是否可读、是否存在补充材料。**检测到的每个缺陷都要进 `input.extraction_issues`，并在需要时影响 `status`。**
 
-工具不可用时的降级链：`pdftotext -layout` → `pymupdf`/`pdfplumber` 按页取文本 → 页面渲染 PNG + 声明过的 OCR → 仍失败则标 `uncertain` 并说明。
+工具不可用时的降级链（逐级尝试，每级最多试一次，不要重试循环）：`pdftotext` → `pymupdf`/`pdfplumber` 按页取文本 → 页面渲染 PNG + 资源清单声明的 OCR → 仍失败则标 `uncertain` 并说明，不要把空文本当成"论文没写"。
 
 ### 步骤 2 — 结构图（约 3 次请求）
 
 用目录/标题行重建论文**真实的**章节层级与论证顺序，写进 `paper.sections`。
 
+标题样式因出版社而异，单条正则经常全 miss。**三条探针都跑一遍，取并集**：
+
 ```bash
-grep -nE '^[[:space:]]*([0-9]+(\.[0-9]+)*\.?[[:space:]]+[A-Z]|(Abstract|Introduction|Related Work|Method|Results?|Discussion|Conclusion|Limitations?|Appendix|References)\b)' /app/work/full.txt | head -60
+# 探针 1：编号 + 空格 + 非数字开头（不限语种；要求编号后确有空格，避免命中坐标轴数字）
+awk 'length($0)<=40 && $0 ~ /^[0-9]+(\.[0-9]+)*[[:space:]]+[^0-9[:space:]]/ {print FILENAME": "NR": "$0}' /app/work/pages/*.txt | head -40
+# 探针 2：常见章节名（中英）
+grep -HnE '(Abstract|Introduction|Related Work|Methods?|Results?|Discussion|Conclusions?|Limitations?|References|Appendix|摘要|引言|前言|相关工作|方法|实验|结果|讨论|结论|参考文献|附录)' /app/work/pages/*.txt | grep -E '.{0,40}$' | head -30
+# 探针 3：全大写短行（小体大写样式，标题常被拆成「编号 + 大写行」两行）
+grep -HnE '^[A-Z][A-Z ]{3,40}$' /app/work/pages/*.txt | head -30
 ```
+
+三条都没命中时，直接读前两页找目录或首段小标题，不要因为 grep 空输出就断定"没有章节结构"。输出形如 `p03.txt:57:Methods`，文件名即页码，直接用来填 `paper.sections[].page`。
 
 规则：不要把所有论文强行套成 IMRaD。理论论文可能只有"设定—引理—证明—讨论"，综述可能是"分类—比较—展望"。章节目的要来自论文自身的过渡句，不是你的想象。
 
 ### 步骤 3 — 采集证据（约 25 次请求）
 
-按章节推进，一次只处理一个章节的文本窗口（建议 ≤400 行），边读边登记证据，读完即写，不要把全文攒到最后。
+按章节推进，一次只处理一个章节的文本窗口（建议 ≤400 行），边读边登记证据，读完即写，不要把全文攒到最后。切片用 `sed -n 'a,bp' /app/work/pages/pNN.txt`，不要 `cat` 整篇。
 
 证据 ID 用 `E-001` 起按论文出现顺序递增，锚点格式见 [references/evidence-rules.md](references/evidence-rules.md)。每采集一条就同时填 `support`（这条锚点支持什么）与 `verification`，不要留到最后补。
 
@@ -118,17 +146,26 @@ grep -nE '^[[:space:]]*([0-9]+(\.[0-9]+)*\.?[[:space:]]+[A-Z]|(Abstract|Introduc
 - `claim` 写成可被单条锚点支持的最小陈述。一句话里塞进"方法条件 + 数值 + 比较方向"就必须配多个锚点。
 - 作者的话（`author_claim`）、实测结果（`measured_result`）、你的解读（`inferred`）三者不得混写成一句。
 - 找不到就写 `not_reported` 并附 `search_record`；读不准就写 `uncertain`。**任何情况下都不许用常识补齐论文没写的内容。**
+- **没读过不等于没报告**：`not_reported` 的前提是你真的在明确范围内搜过（见 §四之一）。时间不够、来不及读、跳过附录，都不是 `not_reported`。
 
 字段语义、枚举取值与状态判定见 [references/field-dictionary.md](references/field-dictionary.md)。
 
 ### 步骤 5 — 复核（约 8 次请求，不可省）
 
-对每条 `explicit`/`derived` 的证据做一次**只重开锚点位置**的核对（`pdftotext -f <page> -l <page>` 即可，成本很低），逐项确认：
+对每条 `explicit`/`derived` 的证据做一次**只重开锚点位置**的核对（`sed -n` 读 `/app/work/pages/pNN.txt` 即可，成本很低），逐项确认：
 
 1. 锚点**蕴含**该论断，而不只是提到了同一主题；
 2. 数字同时核对：数值、单位、分母、误差/置信区间、数据集或人群、基线、比较方向、时间点；
-3. 引文逐字无误，省略处用 `…`；
+3. 引文逐字无误（见下面的机检）；
 4. 结论依赖"方法条件 + 实验结果"两处时，两个锚点都在。
+
+**引文机检（必做，一次命令覆盖全部证据）：**
+
+```bash
+python /skills/weekly-skill/scripts/check_quotes.py /app/output/result.json --pages /app/work/pages
+```
+
+它把每条 `quote` 与对应页文本做规范化后的子串比对。退出码非 0 时，逐条改成原文片段，或把该条改为 `quote: null` + `excerpt`，重跑到 0。**不要靠肉眼判断"看起来一样"**——转述、省略号拼接、把 `β`/`λ` 写成 `beta`/`lambda` 都会被抓出来。
 
 核对不通过：先修 `claim` 使其与锚点相符；修不了就降级 `certainty`，并把问题写进 `uncertainties`。**被实质论断引用的证据里只要有一条未验证，`status` 就不能是 `success`**（未被任何论断引用的辅助锚点只产生 orphan 警告，不阻断 success）。
 
@@ -149,7 +186,7 @@ grep -nE '^[[:space:]]*([0-9]+(\.[0-9]+)*\.?[[:space:]]+[A-Z]|(Abstract|Introduc
 python /skills/weekly-skill/scripts/validate_result.py /app/output/result.json --case /input/case.json --output-dir /app/output
 ```
 
-看**退出码**，不只看输出：`0` 无错误、`1` 有错误、`2` 用法或读写错误。
+看**退出码**，不只看输出：`0` 无错误、`1` 有错误、`2` 用法或读写错误。引文机检（步骤 5 的 `check_quotes.py`）同样要求退出码 0，两个命令都过才算收尾。
 
 输出行分三段，含义不同，不要混用：
 
@@ -198,12 +235,42 @@ python /skills/weekly-skill/scripts/validate_result.py /app/output/result.json -
 
 非 `success` 必须在 `status_reason`、`uncertainties`、`change_record` 中写清：原因、受影响的字段或页码、已完成范围、人工接管的具体位置。若 contract 是 strict 且不声明这些字段，就把说明写进官方允许的字段或 `paper_note.md`，不要为了塞说明而破坏官方结构。
 
+### 四之一、未阅读 ≠ 未报告
+
+这两件事必须分开记，混写等于伪造：
+
+| 情况 | 怎么记 | status |
+|---|---|---|
+| 在明确范围与关键词下**真的搜过**，确认论文没写 | `certainty: not_reported` + `search_record`（scope / terms / result / conclusion） | 可以是 `success` |
+| 时间不够或主动跳过，**根本没读**那一节 | 不建 claim；在 `uncertainties` 列出未覆盖章节，`status_reason` 写明停在哪 | 必须 `partial` |
+| 读了但读不准（OCR 模糊、公式缺字、图不可读） | `certainty: uncertain` + `reason` | `partial` |
+
+写 `not_reported` 前先自问：能不能说出搜索范围（哪几节、哪几张表）和关键词？说不出来，那就是"没读"，不是"没报告"。
+
+因预算停止时，在 `change_record` 记一条，把停止点写死：
+
+```json
+{"action": "stop", "target": "coverage", "reason": "剩余 6 次请求，Sec.5 与 Appendix B 未读", "at": "budget"}
+```
+
 ## 五、预算纪律
 
-- 分档：骨架与体检 3 次、结构图 3 次、分章采集 ≤30 次、复核 ≤8 次、写作与校验 ≤6 次，留 10 次余量给异常。
+**按时间切段，不要按请求数均分。** 900 秒是硬约束，请求数常常还没用完就先超时。
+
+| 时间节点 | 必须完成 | 到点没做完怎么办 |
+|---|---|---|
+| 15% | 契约骨架 + 体检 + task 清单 | 跳过体检细节，先落骨架 |
+| 50% | 研究问题、数据、方法、主要发现、局限的第一版（含证据） | 只写已读章节；**未读章节写进 `uncertainties` 与 `status_reason`，`change_record` 记停止点，`status=partial`。不要标 `not_reported`** |
+| 75% | 其余章节 + 复核 + 引文机检 | 停止扩章，转去收尾 |
+| 90% | `paper_note.md`、`evidence_index.md`、校验通过 | 只修校验错误，不再新增内容 |
+
+**硬止损**：剩余请求 ≤8 或剩余时间 ≤15% 时冻结范围——不再读新章节，把已有内容写成诚实的 `partial`，在 `status_reason` 写明停在哪、人工从哪接手。一个诚实的小结果，比一个超时被截断的大结果得分高。
+
+其余纪律：
+
 - 上下文只放**切片**：先 `grep -n` 定位，再 `sed -n 'a,bp'` 取窗口；不 `cat` 全文。
-- 同一页不重复提取：提取结果落盘到 `/app/work/pages/`。
-- 越接近预算上限，越要减少"锦上添花"的字段，优先保住研究问题、方法条件、主要发现、局限与全部锚点。
+- 同一页不重复提取：已落盘到 `/app/work/pages/`。
+- 越接近上限，越优先保住研究问题、方法条件、主要发现、局限与全部锚点。
 
 ## 六、本 Skill 的文件
 
@@ -216,6 +283,7 @@ python /skills/weekly-skill/scripts/validate_result.py /app/output/result.json -
 | `scripts/contract_schema.py` | contract 解析与 schema 子集校验（标准库，无第三方依赖） |
 | `scripts/init_result.py` | 从 `case.json` 生成按声明类型填充的结果骨架 |
 | `scripts/validate_result.py` | 结果自检（契约子集 + 本地规范两层，分别报告） |
+| `scripts/check_quotes.py` | 引文机检：逐条验证 `quote` 是原文页文本的子串 |
 | `scripts/check_skill_package.py` | 提交包自检（文件数、大小、UTF-8、符号链接、frontmatter） |
 | `references/windows-setup.md` | 本地开发与提交准备说明 |
 

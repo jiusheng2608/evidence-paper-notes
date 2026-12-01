@@ -30,9 +30,9 @@
 
 `scripts/contract_schema.py` 实现了上述解析，`init_result.py` 与 `validate_result.py` 共用它。支持的 schema 关键字只有：
 
-`type`（含 nullable 列表）、`properties`、`required`、`enum`、`const`、`items`、`additionalProperties`
+`type`（含 nullable 列表）、`properties`、`required`、`enum`、`const`、`items`、`additionalProperties`、`$ref`（本地 `#/definitions/...` 与 `#/$defs/...`）、`definitions`/`$defs`
 
-其它关键字（`pattern`、`anyOf`、`oneOf`、`allOf`、`$ref`、`format`、`minItems` 等）**不做校验**，只报告为 unsupported——遇到它们时校验结果是 `contract=partial`，不能当成通过。
+其它关键字（`pattern`、`anyOf`、`oneOf`、`allOf`、`format`、`minItems`、外部 `$ref` 等）**不做校验**，只报告为 unsupported——遇到它们时校验结果是 `contract=partial`，不能当成通过。
 
 ## 二之一、额外字段策略与 strict contract
 

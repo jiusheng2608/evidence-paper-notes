@@ -125,6 +125,9 @@ def check_evidence(data: dict, report: Report) -> dict[str, dict]:
         report.error("evidence must be a list")
         return {}
 
+    input_block = data.get("input")
+    page_count = input_block.get("page_count") if isinstance(input_block, dict) else None
+
     by_id: dict[str, dict] = {}
     for index, item in enumerate(evidence):
         prefix = f"evidence[{index}]"
@@ -153,6 +156,12 @@ def check_evidence(data: dict, report: Report) -> dict[str, dict]:
 
         if not nonempty(item.get("quote")) and not nonempty(item.get("excerpt")):
             report.error(f"{prefix} needs quote or excerpt to be recognisable")
+
+        page = item.get("page")
+        if isinstance(page, int) and isinstance(page_count, int) and page_count > 0 and page > page_count:
+            # A warning, not an error: a wrong page_count should surface without
+            # rejecting a result that may otherwise be correct.
+            report.warn(f"{prefix}.page {page} exceeds input.page_count {page_count}")
 
     return by_id
 
@@ -401,7 +410,12 @@ def main() -> int:
     if orphans:
         report.warn(f"evidence not referenced by any claim (orphans, do not block success): {orphans}")
 
-    if contract_state in {"not-checked", "NOT-validated"} and not has_canonical_content(data):
+    if (contract_state in {"not-checked", "NOT-validated"}
+            and not has_canonical_content(data)
+            and data.get("status") not in {"failed", "refused"}):
+        # failed/refused legitimately carry no card content: the paper could not
+        # be read, or the task demanded fabrication. Only success/partial must
+        # show evidence that work was actually done.
         report.error(
             "no recognisable result content (research_card / evidence / paper are all empty) "
             f"and the contract state is {contract_state}"
