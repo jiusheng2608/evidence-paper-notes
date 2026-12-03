@@ -1,0 +1,3 @@
+interface:
+  display_name: "PDF Structure Parse"
+  short_description: "Parse PDFs into locatable structured blocks"
