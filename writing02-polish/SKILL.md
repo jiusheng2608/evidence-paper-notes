@@ -76,13 +76,18 @@ python /skills/weekly-skill/scripts/plan_batches.py --units /app/work/units.json
 
 硬约束（违反即被机检拦下）：数字/单位/有效位不变；引用、图表与公式指向不变；限定强度不加强；否定范围不变；因果与条件不凭空新增；术语按 `locked` 条目写；能改词就不改句。
 
-### 步骤 4 — 机检（0 请求）
+### 步骤 4 — 逐条补理由，再机检（1 次请求）
 
 ```bash
 python /skills/weekly-skill/scripts/build_changes.py \
   --units /app/work/units.json --edited /app/work/edited.json \
   --glossary /app/work/glossary.json --out /app/work/changes.json \
   --todo /app/work/changes_todo.md
+```
+
+先读 `changes_todo.md`，逐条给 `changes.json` 的每个实际修改填写具体 `rationale`（为什么改、保留了什么事实与限定）。不能批量填同一句空泛理由；无法解释的改动撤回。保存后再运行机检：
+
+```bash
 
 python /skills/weekly-skill/scripts/guard_check.py \
   --units /app/work/units.json --edited /app/work/edited.json \
@@ -92,7 +97,7 @@ python /skills/weekly-skill/scripts/guard_check.py \
 
 退出码 1 = 有 error 级违规，**必须逐条处理**：改回原文，或在 `declared` 里写明理由（改数/删引用/反转否定不可豁免）。句级违规的 `unit_id` 形如 `U-0003/S2`；配对不可靠会报 `SENTENCE_PAIR_UNRELIABLE` 并退回单元级。
 
-### 步骤 5 — 补理由并装配（1 次请求）
+### 步骤 5 — 修复违规并装配（0–1 次请求）
 
 ```bash
 python /skills/weekly-skill/scripts/finalize_result.py \
@@ -104,6 +109,7 @@ python /skills/weekly-skill/scripts/finalize_result.py \
 ```
 
 中途失败也要跑这一步：宁可落一份 `partial`，不要留空。
+每次修改 `edited.json` 或 `changes.json` 后都必须重新运行 `build_changes.py`（若改了译文）及 `guard_check.py`；重新生成的 `changes.json` 要再次补理由。最终 `violations.json` 必须对应最终稿和最终修改记录，不可沿用补理由之前的旧报告。
 
 ## 三、输出形状
 
