@@ -142,7 +142,7 @@ python3 /skills/weekly-skill/scripts/citekit.py inspect --input /input
 4. 引用制混用、作者-年份歧义（`STYLE_MIXED` / `AY_AMBIGUOUS`）
 
 数字制下按**首次引用顺序**重排，输出 `旧编号→新编号` 映射与逐处正文改写记录，
-写回 `*_renumbered.<ext>`。存在无法解析的编号时**不重排**（避免把错误放大）。
+写入完整的 `*_revised.md`（正文与更新后的文献表），即使编号无需改动也交付可编辑稿件。存在无法解析的编号时**不重排**（避免把错误放大）。非 Markdown 输入转成 Markdown 时须人工复核版式。
 
 ### 步骤 5：渲染目标格式
 
@@ -163,7 +163,7 @@ python3 /skills/weekly-skill/scripts/citekit.py inspect --input /input
 | `references_normalized.bib` | 规范化、去重、按引用顺序排列的文献库 |
 | `references_formatted.md` | 目标规范渲染结果 |
 | `references.ris` / `references.csl.json` | 交换格式 |
-| `*_renumbered.<ext>` | 编号同步后的稿件（仅数字制且确有变化时生成） |
+| `*_revised.md` | 完整可编辑稿件，正文与更新后的文献表；每次有效稿件输入都生成 |
 
 ## 5. 结果 JSON 的形状
 

@@ -294,10 +294,6 @@ def cmd_run(args):
     degraded = enc_suspect or (not align_ok) or any(
         i["code"] in ("BIB_MALFORMED", "BIB_PARSE_INCOMPLETE", "LIST_BIB_ORDER_MISMATCH")
         for i in ver["issues"])
-    # 文献库语法损坏、列表与库不一致、编码异常，都算"结果可用但有已知缺陷" -> partial
-    degraded = enc_suspect or (not align_ok) or any(
-        i["code"] in ("BIB_MALFORMED", "BIB_PARSE_INCOMPLETE", "LIST_BIB_ORDER_MISMATCH")
-        for i in ver["issues"])
 
     # 编码已坏时，引用层结论没有意义：整批撤掉，只留一条说明，避免"误报引用不匹配"
     if enc_suspect:
@@ -352,10 +348,23 @@ def cmd_run(args):
     base = os.path.splitext(os.path.basename(man_path))[0] if man_path else "manuscript"
     ext = os.path.splitext(man_path)[1] if man_path else ".md"
 
-    if updated_text is not None:
-        p = os.path.join(out_dir, f"{base}_renumbered{ext}")
-        ck_norm.write_text(p, updated_text)
+    # Always deliver a complete editable manuscript. The old renumber-only
+    # artifact contained just the body and dropped the reference section.
+    if man_text.strip():
+        revised_body = updated_text if updated_text is not None else body
+        revised = revised_body.rstrip()
+        if ref_span and not align_ok:
+            revised += "\n\n" + man_text[ref_span[0]:].strip()
+        elif formatted:
+            revised += "\n\n# References\n\n" + "\n\n".join(formatted)
+        elif ref_span:
+            revised += "\n\n" + man_text[ref_span[0]:].strip()
+        revised += "\n"
+        p = os.path.join(out_dir, f"{base}_revised.md")
+        ck_norm.write_text(p, revised)
         artifacts.append(os.path.basename(p))
+        if ext not in (".md", ".txt"):
+            uncertainty.append(f"{ext} 输入已转为可编辑 Markdown；原格式与版式需人工复核")
 
     bib_out = os.path.join(out_dir, "references_normalized.bib")
     for e in entries_out:
