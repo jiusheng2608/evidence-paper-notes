@@ -31,6 +31,8 @@ description: 从真实论文材料（JATS/XML 正文）构建带逐条证据的�
 | `/input/secondary-material.json` | 新增的第二篇材料 |
 | `/input/material.json` | 两篇正文段落的汇总索引（仅索引，不含正文时以两篇 material 为准） |
 
+这些是已知案例的文件名，不是所有案例的硬性文件清单。若预期文件缺失，`ingest.py` 会在实际输入目录中查找包含 JATS XML 的其他 `.json`/`.xml`，记录 `MATERIAL_DISCOVERED`、文件名与来源身份的不确定性；只能使用真实找到的内容，不按文件名补造第二篇。
+
 **根级 DOI/title/authors 只属于第一篇。** 不得把根字段套到第二篇；`ingest.py` 会比对并写入 `ROOT_METADATA_MISMATCH` 警告。
 
 位置语义：**段落 ID 是组织方 JATS 的 `@id`，不是 PDF 页码。** 本包不提供 PDF 页码，禁止把自己编的"第 1 页"称作原 PDF 页码。若某段没有 `@id`，`ingest.py` 会生成 `gen-xxxx` 并标记 `paragraph_id_origin=generated`，报告中必须如实说明。

@@ -449,6 +449,53 @@ def load_case(input_dir: str) -> dict:
                     "或正文放在未识别的字段里）；该篇不会贡献任何节点/边"
                 )
 
+    # Some cases provide the same JATS material under case-specific filenames.
+    # Discover real files only when the declared layout yielded no paragraphs.
+    if not paragraphs:
+        excluded = {"case.json", "task.json", "corpus-manifest.json",
+                    "corpus_manifest.json", "material.json"}
+        for name in sorted(os.listdir(input_dir)):
+            path = os.path.join(input_dir, name)
+            if name in excluded or not os.path.isfile(path):
+                continue
+            try:
+                if name.lower().endswith(".json"):
+                    raw = _read_json(path)
+                    xml = _dig_text(raw)
+                elif name.lower().endswith(".xml"):
+                    raw = {}
+                    with open(path, "r", encoding="utf-8") as fh:
+                        xml = fh.read()
+                else:
+                    continue
+            except (OSError, ValueError, UnicodeError):
+                continue
+            if not xml:
+                continue
+            sid = (raw.get("source_id") or raw.get("sourceId") or raw.get("id")) if isinstance(raw, dict) else None
+            sid = str(sid or f"S{len(sources) + 1}")
+            if sid in sources and sources[sid].get("file") != name:
+                sid = f"S{len(sources) + 1}"
+            try:
+                recs = parse_jats(xml, sid)
+            except ValueError as exc:
+                warnings.append(str(exc))
+                continue
+            if not recs:
+                continue
+            meta = dict(midx.get(sid, {}))
+            if isinstance(raw, dict):
+                for key in ("doi", "title", "authors", "license"):
+                    if not meta.get(key) and raw.get(key):
+                        meta[key] = raw[key]
+            meta.update({"source_id": sid, "role": "discovered", "file": name})
+            sources[sid] = meta
+            for rec in recs:
+                rec["paper_role"] = "discovered"
+                rec["doi"] = meta.get("doi", "")
+            paragraphs.extend(recs)
+            warnings.append(f"MATERIAL_DISCOVERED: 从 {name} 读取 {len(recs)} 段 JATS；请核对来源身份")
+
     return {
         "case": case,
         "manifest": manifest,
