@@ -34,7 +34,7 @@ description: 定位并修复 LaTeX 工程编译问题，交付可编译、可复
 
 | 输入 | 必需 | 说明 |
 |---|---|---|
-| 工程目录 | 是 | 含主文件与全部依赖；相对路径可用 |
+| 工程目录 | 否 | 有现成工程时从 `/input` 复制到 `/app/work/project`；纯任务说明时在工作区创建工程 |
 | 主文件 | 否 | 未指定时由 `detect_project.py` 判定 |
 | 引擎 | 否 | 未指定时按文档类与宏包推断，推断理由必须落盘 |
 | 模板/版式要求 | 否 | 来自题面或 `task.md`；有则作为合规检查项 |
@@ -42,7 +42,7 @@ description: 定位并修复 LaTeX 工程编译问题，交付可编译、可复
 
 ## 输出
 
-- 可编译的 `.tex` 工程（修改后仍在原目录，保留原有结构）；
+- `/app/output/project/` 下可继续编辑的 `.tex` 工程及其必要 `.bib`、图片和模板文件；保留相对结构；
 - `build/` 下的 `detect.json`、`assets.json`、`build.json`、`build/logs/*.log`、`parse.json`、`verify/verify.json`、渲染 PNG；
 - `result.json`：官方 contract 字段（逐字）+ `status` + 编译记录 + 诊断 + 产物 + 不确定性 + 改动记录；与官方同名的本地字段进 `local` 命名空间；
 - `status` 取 `success` / `partial` / `failed`，语义见 `references/output-schema.md`。
@@ -50,7 +50,7 @@ description: 定位并修复 LaTeX 工程编译问题，交付可编译、可复
 ## 运行闭环
 
 ```
-实际输入
+实际输入 → 先读 case.json、task.md 和文件清单，将工程复制到 /app/work/project；无主文件则按材料创建 main.tex
   → 1 识别工程结构（主文件、引擎、bib 工具、缺失依赖）   detect_project.py
   → 2 编译前资源核查（缺 .bib / 图片 / 子文件，一次报全）  check_assets.py
   → 3 首次编译（干净命令，非交互，记录 rc 与全量日志）    build.py
@@ -62,6 +62,8 @@ description: 定位并修复 LaTeX 工程编译问题，交付可编译、可复
 ```
 
 ### 第 1 步：识别工程
+
+不要直接修改 `/input`。先在 `/app/work/project` 建立工作副本；如果输入只有事实底稿和写作任务，没有 `.tex`，依据真实材料和指定模板创建最小 `main.tex`，并把材料不足之处列入不确定性。不要把示例论文当作正式答案。
 
 ```bash
 python3 scripts/detect_project.py <工程目录> --json-out build/detect.json
@@ -130,6 +132,8 @@ python3 scripts/emit_result.py --build build/build.json --parse build/parse.json
 ```
 
 无 contract 时省略 `--contract`。
+
+编译通过后，把实际使用的 `.tex`、`.bib`、`.cls`、`.sty` 与图片按原相对路径复制到 `/app/output/project/`，把最终 PDF 和必要预览放在 `/app/output/`。对 `/input/case.json` 的 `output_contract` 逐字段检查输出类型和必填项；`emit_result.py` 生成的是编译诊断初稿，不能把复制原始 `case.json` 当成满足输出契约。缺少必要字段时先补齐，再验证 `result.json`。
 
 **contract 合并规则（硬性）**：
 
