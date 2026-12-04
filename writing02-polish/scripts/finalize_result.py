@@ -330,9 +330,13 @@ def contract_parts(case: dict):
     c = case.get("output_contract")
     required = set()
     if isinstance(c, dict):
+        if isinstance(c.get("schema"), dict):
+            c = c["schema"]
         if isinstance(c.get("required"), list):
             required |= {str(x) for x in c["required"]}
-        if isinstance(c.get("fields"), (dict, list)):
+        if isinstance(c.get("properties"), dict):
+            c = c["properties"]
+        elif isinstance(c.get("fields"), (dict, list)):
             c = c["fields"]
     if isinstance(c, dict):
         keys = list(c.keys())
@@ -555,8 +559,37 @@ def main() -> int:
     else:
         status = "ok"
     result["status"] = status
+    for key in fields:
+        if resolve(key) == "status":
+            status_spec = spec.get(key) if isinstance(spec, dict) else None
+            allowed = status_spec.get("enum") if isinstance(status_spec, dict) else None
+            if isinstance(allowed, list) and status not in allowed:
+                aliases = {
+                    "ok": ("success", "complete"),
+                    "ok_with_warnings": ("success", "complete", "partial"),
+                    "partial": ("incomplete", "failed"),
+                    "blocked": ("failed", "stuck"),
+                }
+                mapped = next((v for v in aliases.get(status, ()) if v in allowed), None)
+                if mapped is None:
+                    P.eprint(f"ERROR no safe status mapping for {status!r} in {allowed!r}")
+                    return 2
+                fields[key] = mapped
+            else:
+                fields[key] = status
+    # Contract fields belong at the root of result.json. Extra diagnostics
+    # are retained only when the schema permits additional properties.
+    raw_contract = case.get("output_contract") or {}
+    schema = raw_contract.get("schema", raw_contract) if isinstance(raw_contract, dict) else {}
+    strict = isinstance(schema, dict) and schema.get("additionalProperties") is False
+    if strict:
+        published = dict(fields)
+        published.setdefault("case_id", result["case_id"])
+    else:
+        published = dict(result)
+        published.update(fields)
 
-    P.dump_json(args.out, result)
+    P.dump_json(args.out, published)
     if args.polished_out:
         os.makedirs(os.path.dirname(os.path.abspath(args.polished_out)), exist_ok=True)
         with open(args.polished_out, "w", encoding="utf-8") as fh:

@@ -30,6 +30,8 @@ description: 按"最小编辑"原则润色学术文本，交付润色全文＋�
 
 `output_contract` **只在运行时存在，且每案不同**。`finalize_result.py` 支持四种形状：扁平 `{"text":"string"}`、嵌套对象 `{"deliverables":{"text":"string"}}`、数组对象 `{"changes":["change_id","type","rationale"]}`、带类型 `{"type":"array","items":{...}}`。未识别的**叶子**键置 `null` 并列入 `unmapped_keys`；未识别的**容器**键仍递归映射子字段（记 `MAPPING_CONTAINER_UNMAPPED`）；`required` 无法满足时降级为 `partial`。
 
+契约字段直接写在 `result.json` 顶层；`additionalProperties: false` 时只写声明字段及平台必需的 `case_id`。契约限制状态枚举时只作同等级或降级映射，无法安全映射则报错，不把未完成任务标成成功。
+
 ## 二、工作流（一案 ≤8 次模型请求）
 
 ### 步骤 0 — 读输入，切单元（1 次请求）
