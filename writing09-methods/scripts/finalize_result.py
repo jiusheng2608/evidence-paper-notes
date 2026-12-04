@@ -190,8 +190,22 @@ def main(argv=None):
 
     contract = case.get("output_contract") or {}
     result, mapped, unmapped, null_keys = {"case_id": case_id}, {}, [], []
+    strict = False
+    specs = {}
     if isinstance(contract, dict):
-        fields = list(contract.keys())
+        schema = contract.get("schema", contract)
+        if isinstance(schema, dict) and isinstance(schema.get("properties"), dict):
+            specs = schema["properties"]
+            fields = list(specs)
+            strict = schema.get("additionalProperties") is False
+        elif isinstance(contract.get("fields"), list):
+            specs = {str(f.get("name") or f.get("field")): f
+                     for f in contract["fields"] if isinstance(f, dict)
+                     and (f.get("name") or f.get("field"))}
+            fields = list(specs)
+            strict = contract.get("additionalProperties") is False
+        else:
+            fields = list(contract.keys())
     elif isinstance(contract, list):
         fields = [f if isinstance(f, str) else (f.get("name") or f.get("field") or "")
                   for f in contract]
@@ -206,10 +220,17 @@ def main(argv=None):
             unmapped.append(field)
             null_keys.append(field)
         else:
+            spec = specs.get(field, {})
+            if isinstance(spec, dict) and target == "status" and isinstance(spec.get("enum"), list):
+                if value not in spec["enum"]:
+                    aliases = {"ok": ("success", "complete"),
+                               "ok_with_warnings": ("partial", "success"),
+                               "blocked": ("stuck", "failed")}
+                    value = next((v for v in aliases.get(value, ()) if v in spec["enum"]), None)
             result[field] = value
             mapped[field] = target
 
-    for key in ("status", "sources", "uncertainty", "changes", "limits", "checks"):
+    for key in (() if strict else ("status", "sources", "uncertainty", "changes", "limits", "checks")):
         if key == "sources":
             result.setdefault("sources", fact_sources(facts, conflicts, gaps))
         elif key == "checks":
@@ -217,19 +238,22 @@ def main(argv=None):
         else:
             result.setdefault(key, payload.get(key if key != "sources" else "fact_sources"))
 
-    result["_contract"] = {
+    contract_audit = {
         "raw_fields": fields,
         "mapped": mapped,
         "unmapped_keys": unmapped,
         "null_keys": null_keys,
         "note": "未识别的键写 null 并记入 unmapped_keys，不静默丢弃。",
     }
-    result["_meta"] = {
-        "generator": f"methods-experiment-writer/{VERSION}",
-        "ledger_stats": ledger.get("stats", {}),
-        "guard_summary": viol.get("summary", {}),
-        "coverage_summary": cov.get("summary", {}),
-    }
+    if not strict:
+        result["_contract"] = contract_audit
+    if not strict:
+        result["_meta"] = {
+            "generator": f"methods-experiment-writer/{VERSION}",
+            "ledger_stats": ledger.get("stats", {}),
+            "guard_summary": viol.get("summary", {}),
+            "coverage_summary": cov.get("summary", {}),
+        }
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)) or ".", exist_ok=True)
     with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
@@ -254,7 +278,7 @@ def write_report(path, result, payload, ledger, viol, cov):
     c = cov.get("summary", {})
     lines = ["# 方法与实验章节 — 交付说明", "",
              f"- case_id: `{result['case_id']}`",
-             f"- status: **{result['status']}**",
+             f"- status: **{payload['status']}**",
              f"- 守恒检查: error {s.get('n_error', 0)} / warn {s.get('n_warn', 0)} / "
              f"binding {len(viol.get('bindings', []))}",
              f"- 六要素: covered {c.get('covered', 0)} / partial {c.get('partial', 0)} / "

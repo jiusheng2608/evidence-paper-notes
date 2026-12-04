@@ -28,7 +28,7 @@ description: 从散落的实验材料（配置文件、训练日志、数据集�
 | 包体 | ≤50 个 UTF-8 文本文件、单文件 ≤500KB、总量 ≤2MB、无符号链接 |
 | 依赖 | Python 3 标准库（`json/re/csv/zipfile/xml.etree/hashlib/decimal`）；PDF 优先 `pdftotext`，退化 `pypdf`。**不依赖 PyYAML / pandas / numpy** |
 
-`output_contract` **只在运行时存在，且每案不同**。不得假设字段名；`finalize_result.py` 逐键映射，未识别键写 `null` 并记入 `_contract.unmapped_keys`。
+`output_contract` **只在运行时存在，且每案不同**。不得假设字段名；`finalize_result.py` 支持字段字典、`fields` 列表和 JSON Schema 的 `properties`。严格 Schema（`additionalProperties: false`）只输出声明字段及 `case_id`；未识别字段写 `null`，宽松契约才附 `_contract.unmapped_keys`。
 
 ## 二、七步工作流（一案 ≤7 次模型请求）
 
