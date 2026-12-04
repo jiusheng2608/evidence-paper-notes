@@ -1,0 +1,57 @@
+{
+  "case_id": "example-001",
+  "status": "ok",
+  "issues": [
+    {
+      "code": "CITATION_AT_PARAGRAPH_END",
+      "severity": "info",
+      "message": "引用 [1] 位于段落末尾，无法判断它支撑的是哪一句论断",
+      "evidence": {
+        "file": "manuscript.md",
+        "line": 3,
+        "raw": "[1]",
+        "sentence": "方法部分先引用第二篇文献[2]，随后引用第一篇[1]。"
+      },
+      "suggestion": "把引用移到具体论断句后；若确为整段总括，需在报告中说明",
+      "needs_human": true,
+      "target": ""
+    }
+  ],
+  "citations": [
+    {
+      "line": 3,
+      "raw": "[2]",
+      "kind": "numeric",
+      "labels": [
+        2
+      ],
+      "resolved_key": "beta",
+      "unresolved": false,
+      "sentence": "方法部分先引用第二篇文献[2]，随后引用第一篇[1]。"
+    },
+    {
+      "line": 3,
+      "raw": "[1]",
+      "kind": "numeric",
+      "labels": [
+        1
+      ],
+      "resolved_key": "alpha",
+      "unresolved": false,
+      "sentence": "方法部分先引用第二篇文献[2]，随后引用第一篇[1]。"
+    }
+  ],
+  "reference_list": [
+    {
+      "key": "beta",
+      "type": "article",
+      "title": "Beta paper"
+    },
+    {
+      "key": "alpha",
+      "type": "article",
+      "title": "Alpha paper"
+    }
+  ],
+  "_note": "示例输出，非正式案例结果；仅保留关键字段"
+}

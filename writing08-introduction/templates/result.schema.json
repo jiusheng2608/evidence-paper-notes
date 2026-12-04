@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "intro-related-work result.json",
+  "description": "Minimal shape check. case_id is mandatory; status is always present; every other property is contract-driven and therefore allowed but not required.",
+  "type": "object",
+  "required": ["case_id", "status"],
+  "properties": {
+    "case_id": {"type": ["string", "number"]},
+    "status": {"enum": ["ok", "partial", "blocked"]},
+    "introduction": {"type": ["string", "null"]},
+    "related_work": {"type": ["string", "null"]},
+    "research_gap": {"type": ["string", "null"]},
+    "contributions": {"type": ["array", "string", "null"]},
+    "citations": {"type": ["array", "null"]},
+    "sources": {"type": ["array", "null"]},
+    "evidence": {"type": ["object", "array", "null"]},
+    "manuscript": {"type": ["string", "null"]},
+    "uncertainty": {"type": ["array", "null"]},
+    "changes": {"type": ["array", "null"]},
+    "limits": {"type": ["array", "null"]},
+    "_unmapped": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": true
+}

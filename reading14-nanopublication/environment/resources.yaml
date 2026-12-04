@@ -1,0 +1,85 @@
+# environment/resources.yaml
+# Resource entry point declared by the runtime contract.
+# Paths below are relative to the SKILL ROOT (the parent of this environment/ dir).
+# No symlinks. This manifest lists every shipped file except itself.
+schema: environment/resources/v1
+generated: 2026-12-04
+skill:
+  name: nanopublication-claims
+  version: 0.1.0
+  schema: claim-spec/0.1
+runtime:
+  python: ">=3.9"
+  third_party_packages: none-required   # standard library only
+  network: not-required
+  notes: >
+    Scripts import only the standard library. Optional packages (pypdf, rdflib,
+    jsonschema) are used only when present, purely as cross-checks; absence
+    degrades a verification method, never breaks the pipeline.
+preinstalled_tools_used_when_available:
+  - name: pdftotext
+    source: poppler (declared tool resource pdf-text-tool)
+    usage: per-page text extraction (-f/-l, -layout, -enc UTF-8)
+    fallback: pypdf if importable, else text_layer=false -> status stuck/ocr_required
+  - name: pdfinfo
+    source: poppler
+    usage: page count
+  - name: tesseract
+    source: ocr-tool (optional)
+    usage: not called by scripts; OCR is a manual step documented in references/exceptions.md
+entry_points:
+  - path: SKILL.md
+    role: skill definition (YAML frontmatter name/description)
+  - path: scripts/run_case.py
+    role: ingest -> build -> validate
+  - path: scripts/ingest.py
+    role: case.json discovery + page-anchored text
+  - path: scripts/build_nanopubs.py
+    role: claims.json -> TriG/JSON-LD/result.json
+  - path: scripts/validate.py
+    role: independent re-derivation checks (exit 1 on error)
+files:
+  - path: SKILL.md
+    bytes: 9429
+    sha256: b9a3e16d2b1114e6fd02a3d70ad7dcd8be83fcfae810fa43ab3b983b9e66f80f
+  - path: references/atomicity-rubric.md
+    bytes: 3277
+    sha256: 2be65259f08857128d0fdaf649c116359934f06154f6dfcff2533c1175eca4a9
+  - path: references/claim-spec.md
+    bytes: 5252
+    sha256: 8623a2200c97e949586660ef9a4bcb8309dcac5de1c1e0cb533b411c7f39c104
+  - path: references/evidence-anchoring.md
+    bytes: 4076
+    sha256: 8cf5089708f5e91463141465fb71e18b99aa58016da6209e31da633b6489a337
+  - path: references/exceptions.md
+    bytes: 4620
+    sha256: 0cfeab77baff6c47b175b5abca2e6410a71c10bcc3bdf22128509448944dc41f
+  - path: references/field-dictionary.md
+    bytes: 8709
+    sha256: 5125bfbe78231f94fd36f4d794b3048c3dc35252fe0e47e758a87cf8a7c9fafa
+  - path: references/nanopub-model.md
+    bytes: 5105
+    sha256: e5c38716e3001b60e25014a905678f08cdf294b057c9f97b649f67edcb7f40e2
+  - path: scripts/build_nanopubs.py
+    bytes: 34760
+    sha256: 9d8e4f8c977d1b54fd67bc8472557385bbb535e9d637183a6e41d4f7c517c88b
+  - path: scripts/ingest.py
+    bytes: 7822
+    sha256: 9f02f36539eac52099d934f4904947eaf54014465693a6e2354fa9563423e9cc
+  - path: scripts/np_core.py
+    bytes: 13555
+    sha256: 4ec6bbdfa38b6335edee32fa2aa9897fec3f1dfb5d7a1b2053450a143f5c8d18
+  - path: scripts/relation_vocab.json
+    bytes: 5510
+    sha256: 652eab0fa1e256d56f9e99f7008c3801704124142967b8aa9a8cbdf13bf995a3
+  - path: scripts/run_case.py
+    bytes: 5462
+    sha256: bc857552dad7e6e6d1d84c95a9b5dfad7997e739b5b4bd9d36228722b40d02e3
+  - path: scripts/validate.py
+    bytes: 26230
+    sha256: e0d77c3f182fca42d913d6783ca757790c5e2f084c0a7474a2a8c286753d0a9f
+limits:
+  files_listed: 13
+  files_total: 14        # contract allows 50
+  largest_bytes: 34760    # contract allows 512000
+  total_bytes: 133807     # contract allows 2097152

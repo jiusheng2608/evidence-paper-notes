@@ -1,0 +1,3 @@
+interface:
+  display_name: "Bilingual Glossary Translate"
+  short_description: "Translate papers with a locked glossary and checkable fidelity"

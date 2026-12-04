@@ -1,0 +1,41 @@
+\documentclass[UTF8]{ctexart}
+\usepackage{amsmath}
+\usepackage{booktabs}
+
+\title{最小示例：编译—定位—核验}
+\author{latex-build-doctor example}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{用途}
+本工程是 \textbf{示例输入}，用于演示 Skill 的完整调用方式，不是官方固定案例，
+其输出也不得作为正式结果提交。
+
+正文引用一条文献\cite{knuth1984}，并引用表~\ref{tab:demo}。
+
+\section{公式与表格}
+\begin{equation}
+  \mathcal{L}(\theta) = \frac{1}{N}\sum_{i=1}^{N}\left(y_i - f_\theta(x_i)\right)^2
+  \label{eq:loss}
+\end{equation}
+
+\begin{table}[htbp]
+  \centering
+  \caption{示例数据}
+  \label{tab:demo}
+  \begin{tabular}{lrr}
+    \toprule
+    方法 & 准确率 & 耗时/s \\
+    \midrule
+    基线 & 0.812 & 12.4 \\
+    本方法 & 0.867 & 10.1 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

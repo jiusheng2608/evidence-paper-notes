@@ -1,0 +1,11 @@
+{
+  "case_id": "example-001",
+  "task": "示例：校验正文引用与文献表一致性并重排编号",
+  "output_contract": {
+    "case_id": {"type": "string"},
+    "citations": {"type": "array", "description": "正文引用点"},
+    "reference_list": {"type": "array", "description": "规范化文献条目"},
+    "issues": {"type": "array", "description": "问题清单"},
+    "status": {"type": "string", "enum": ["ok", "partial", "failed"]}
+  }
+}

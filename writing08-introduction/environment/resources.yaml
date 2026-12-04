@@ -1,0 +1,62 @@
+# Resource declaration for the weekly-skill bundle.
+#
+# PATH BASE: every path in this file is relative to the skill-draft root
+# directory (the bundle root, the directory that contains SKILL.md and
+# environment/). This file itself lives at environment/resources.yaml, so its
+# own path from that root is environment/resources.yaml.
+#
+# No credentials, no absolute paths, no network addresses, no machine-specific
+# values. `network: none` and `credentials: none` are assertions, not settings.
+
+name: intro-related-work-writer
+version: 1.0.0
+kind: skill
+path_base: skill-draft root
+
+entry: SKILL.md
+
+runtime:
+  language: python
+  minimum_version: "3.9"
+  # Standard library only. Every script degrades instead of raising when an
+  # optional dependency is absent.
+  packages:
+    - name: python-stdlib
+      required: true
+      modules:
+        - json
+        - re
+        - pathlib
+        - hashlib
+        - subprocess
+        - zipfile
+        - unicodedata
+        - html
+        - shutil
+        - argparse
+    - name: pypdf
+      required: false
+      used_by: scripts/common.py
+      note: PDF text extraction. Falls back to pdftotext, then to extract_method=unavailable.
+    - name: jsonschema
+      required: false
+      used_by: scripts/render_output.py
+      note: Optional self-check of result.json when --schema is passed. Skipped when absent.
+  commands:
+    - name: pdftotext
+      required: false
+      used_by: scripts/common.py
+      note: External binary (poppler). Only invoked when pypdf is unavailable.
+
+network: none
+credentials: none
+
+bundled:
+  - SKILL.md
+  - references/
+  - scripts/
+  - templates/
+  - environment/resources.yaml
+
+limits:
+  - 50 UTF-8 text files, 500KB each, 2MB total, no symlinks

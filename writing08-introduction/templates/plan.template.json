@@ -1,0 +1,43 @@
+{
+  "language": "zh",
+  "sections": {
+    "background": [
+      {"slot": "B1", "role": "context", "units": ["U001"], "note": "领域与场景"},
+      {"slot": "B2", "role": "constraint", "units": ["U007"], "note": "具体技术约束"},
+      {"slot": "B3", "role": "problem", "units": ["U014"], "note": "未解决问题"},
+      {"slot": "B4", "role": "consequence", "units": ["U015"], "note": "不解决的代价"}
+    ],
+    "related_work": [
+      {
+        "group": "G1",
+        "dimension": "方法路线",
+        "criterion": "按界面稳定性与可用温域比较各路线",
+        "members": [
+          {"ref": "R001", "support_units": ["U021"], "takeaway": "温域窄", "limit_unit": "U022"},
+          {"ref": "R004", "support_units": ["U026"], "takeaway": "成本高", "limit_unit": "U027"}
+        ]
+      },
+      {
+        "group": "G2",
+        "dimension": "问题设定",
+        "criterion": "按抑制枝晶与拓宽温域两个目标比较",
+        "members": [
+          {"ref": "R007", "support_units": ["U031"], "takeaway": "仅抑制枝晶", "limit_unit": "U032"},
+          {"ref": "R009", "support_units": ["U033"], "takeaway": "仅拓宽温域", "limit_unit": "U034"}
+        ]
+      }
+    ],
+    "gap": [
+      {
+        "gap_id": "P1",
+        "type": "common_limitation",
+        "statement": "两条路线均未在低温下维持界面电荷转移",
+        "support_units": ["U022", "U027", "U032"]
+      }
+    ],
+    "contribution": [
+      {"cid": "C1", "text": "提出界面层工艺，降低低温界面阻抗",
+       "evidence_units": ["U045"], "anchors": []}
+    ]
+  }
+}

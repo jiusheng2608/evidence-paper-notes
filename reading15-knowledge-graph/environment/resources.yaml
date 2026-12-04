@@ -1,0 +1,114 @@
+# 资源入口（Resource entry point）
+# 本文件声明打包内容与所依赖的运行时。路径相对于本目录（environment/）。
+# 平台固定镜像提供下列运行时；本 Skill 不下载、不安装任何第三方包。
+
+skill:
+  name: literature-knowledge-graph
+  version: 0.1.0-draft
+  entry: ../SKILL.md
+  run: ../scripts/run_case.py
+
+runtime:
+  language: python
+  min_version: "3.9"
+  verified_on: "3.13.14 (Windows, 本轮本地验证)"
+  third_party_required: []
+  note: >
+    全部脚本仅使用标准库（json/os/re/subprocess/sys/time/hashlib/unicodedata/
+    xml.etree.ElementTree/argparse）。rdflib、networkx 若存在于镜像中可用于外部
+    重解析验证，但脚本不依赖它们；缺失时功能不受影响。
+
+bundled:
+  # 文本资源（计入 50 文件 / 500KB 单文件 / 2MB 总量 限额）
+  - path: ../SKILL.md
+    kind: document
+    purpose: 主说明与工作流
+  - path: ../references/claim-spec.md
+    kind: document
+    purpose: claims.json 字段规格
+  - path: ../references/entity-relation-vocab.md
+    kind: document
+    purpose: 实体与关系受控词表
+  - path: ../references/alignment-rules.md
+    kind: document
+    purpose: 别名/缩写/同名对齐与不得合并规则
+  - path: ../references/evidence-binding.md
+    kind: document
+    purpose: 证据定位、偏移、强度与模态
+  - path: ../references/output-contract.md
+    kind: document
+    purpose: result.json 与 output_contract 映射
+  - path: ../references/exceptions.md
+    kind: document
+    purpose: 异常与降级处置
+  - path: ../references/jats-notes.md
+    kind: document
+    purpose: JATS 解析约定与输入修订要点
+  - path: ../scripts/kg_core.py
+    kind: code
+    purpose: 文本工具、JATS 解析、稳定 ID、词表
+  - path: ../scripts/ingest.py
+    kind: code
+    purpose: 段落化
+  - path: ../scripts/build_graph.py
+    kind: code
+    purpose: 候选证伪入图
+  - path: ../scripts/query.py
+    kind: code
+    purpose: 5 类查询执行
+  - path: ../scripts/validate_graph.py
+    kind: code
+    purpose: 独立校验 C01–C13
+  - path: ../scripts/run_case.py
+    kind: code
+    purpose: 端到端编排与契约回填
+
+platform_resources:
+  # 题面 resources 字段列出的名称；本轮通过公开端点探测均为 404，无法下载核对。
+  declared_but_unavailable:
+    - name: interface-example
+      kind: data
+      status: 404  # GET /api/challenges/product-arena-10-760d1a0b/resources/interface-example
+    - name: execution-contract
+      kind: document
+      status: 404
+  declared_tools:
+    - scientific-python
+    - official-deepseek-harness
+    - pdf-text-tool
+    - pdf-render-tool
+    - ocr-tool
+    - latex-compiler
+    - office-renderer
+    - browser-automation
+    - font-discovery
+  declared_provenance:
+    - scientific-tools-provenance
+
+io_contract:
+  input_dir: /input
+  work_dir: /app/work
+  output_dir: /app/output
+  required_inputs:
+    - case.json
+    - corpus-manifest.json
+    - primary-material.json
+    - secondary-material.json
+  optional_inputs:
+    - material.json
+    - task.md
+  required_outputs:
+    - result.json
+    - graph.json
+    - queries.json
+  auxiliary_outputs:
+    - graph.jsonld
+    - graph.nt
+    - validate_report.json
+    - build_report.json
+
+limits:
+  max_text_files: 50
+  max_file_bytes: 512000
+  max_total_bytes: 2097152
+  symlinks: forbidden

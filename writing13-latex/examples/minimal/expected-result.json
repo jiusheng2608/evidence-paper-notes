@@ -1,0 +1,89 @@
+{
+  "status": "success",
+  "build": {
+    "engine": "xelatex",
+    "mode": "manual",
+    "requested_mode": "manual",
+    "fallback": null,
+    "command": [
+      "xelatex -interaction=nonstopmode -file-line-error -synctex=0 main.tex",
+      "bibtex main",
+      "xelatex -interaction=nonstopmode -file-line-error -synctex=0 main.tex",
+      "xelatex -interaction=nonstopmode -file-line-error -synctex=0 main.tex"
+    ],
+    "returncodes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "duration_s": null,
+    "pdf": "<work>/main.pdf",
+    "log": "<work>/build/logs/main.log"
+  },
+  "diagnostics": {
+    "fatal_count": 0,
+    "first_error": null,
+    "category_counts": {},
+    "cascade_suspected": false,
+    "cascade_reason": null,
+    "folded_after_emergency": 0,
+    "summary": "未发现致命错误",
+    "overfull_count": 0,
+    "unresolved_references": [],
+    "unresolved_citations": []
+  },
+  "artifacts": {
+    "pdf": "<work>/main.pdf",
+    "pages": 1,
+    "page_size": "595.28 x 841.89 pts (A4)",
+    "renders": [
+      {
+        "page": 1,
+        "returncode": 0,
+        "png": "<work>/build/verify/page-01.png",
+        "png_bytes": null
+      }
+    ],
+    "checks": {
+      "pdf_exists": true,
+      "non_empty": true,
+      "has_pages": true,
+      "has_text": true,
+      "no_placeholders": true,
+      "rendered_ok": true
+    }
+  },
+  "sources": {
+    "note": "本文件由本地编译记录生成；未引用任何外部事实来源，未新增材料外事实。",
+    "inputs": [
+      "<work>/build/build.json",
+      "<work>/build/parse.json",
+      "<work>/build/verify/verify.json"
+    ]
+  },
+  "uncertainty": [
+    "官方 contract 不可用，输出字段未与平台声明对齐"
+  ],
+  "change_log": [],
+  "limits": [
+    "未发现致命错误"
+  ],
+  "assumptions": [
+    "未取得可用官方 contract（no --contract given）；结果按本地字段输出，未假设任何官方字段名。",
+    "无 contract，case_id 缺失，未编造。"
+  ],
+  "contract_meta": {
+    "path": null,
+    "found": false,
+    "parsed": false,
+    "shape": null,
+    "error": "no --contract given"
+  },
+  "_example": true,
+  "_normalized_fields": [
+    "build.duration_s",
+    "artifacts.renders[].png_bytes"
+  ],
+  "_example_note": "本文件是 examples/minimal 的示意输出，由 precheck/make_example_result.py 生成；路径已归一为 <work>/，易变字段（_normalized_fields）已置 null 以保证可重复生成；不是官方固定案例结果，不得作为正式成绩或答案提交。"
+}
