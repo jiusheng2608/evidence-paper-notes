@@ -31,8 +31,6 @@ SYNONYMS = [
     (r"number|renumber|编号", "numbering"),
 ]
 
-STATUS_PREF = ["ok", "success", "complete", "partial", "failed", "blocked"]
-
 # 无论契约是否声明，都必须在顶层出现的键（保证 result.json 结构稳定）
 STABLE_KEYS = ("case_id", "status", "sources", "uncertainty", "limits")
 
@@ -83,7 +81,7 @@ def match_key(contract_key, spec):
     return best, best_score
 
 
-def _adapt_enum(value, spec):
+def _adapt_enum(value, spec, field):
     if not isinstance(spec, dict):
         return value, False
     enum = spec.get("enum") or (spec.get("type") == "enum" and spec.get("values"))
@@ -91,10 +89,16 @@ def _adapt_enum(value, spec):
         return value, False
     if value in enum:
         return value, False
-    for pref in STATUS_PREF:
-        if pref in enum:
-            return pref, True
-    return enum[0], True
+    if field == "status":
+        aliases = {
+            "ok": ("success", "complete"),
+            "success": ("ok", "complete"),
+            "partial": ("incomplete", "failed"),
+            "failed": ("blocked",),
+            "blocked": ("failed",),
+        }
+        return next((v for v in aliases.get(value, ()) if v in enum), None), True
+    return None, True
 
 
 def build_result(internal, contract, contract_path="", case_id=""):
@@ -102,6 +106,8 @@ def build_result(internal, contract, contract_path="", case_id=""):
     from ck_io import contract_keys
 
     keys, specs = contract_keys(contract)
+    schema = contract.get("schema", contract) if isinstance(contract, dict) else {}
+    strict = isinstance(schema, dict) and schema.get("additionalProperties") is False
     result = {}
     audit = {"contract_path": contract_path, "mapped": [], "unmapped": [], "missing_internal": []}
 
@@ -117,8 +123,12 @@ def build_result(internal, contract, contract_path="", case_id=""):
             result[k] = None
             audit["missing_internal"].append({"key": k, "field": field})
             continue
-        val, adapted = _adapt_enum(val, spec)
+        val, adapted = _adapt_enum(val, spec, field)
         result[k] = val
+        if adapted and val is None:
+            audit["unmapped"].append({"key": k, "reason": "no safe enum mapping",
+                                       "source_value": internal.get(field)})
+            continue
         audit["mapped"].append({"key": k, "field": field, "score": score,
                                 **({"enum_adapted": True} if adapted else {})})
 
@@ -132,7 +142,7 @@ def build_result(internal, contract, contract_path="", case_id=""):
     # 五个"任何交付都该有"的键无条件落到顶层：即使没有 case.json（契约未知），
     # result.json 的结构也必须稳定，不能让 case_id/status/sources/uncertainty/limits 只存在于 _extra。
     injected = set()
-    for k in STABLE_KEYS:
+    for k in (() if strict else STABLE_KEYS):
         if k not in result and internal.get(k) is not None:
             result[k] = internal[k]
             injected.add(k)
@@ -141,9 +151,10 @@ def build_result(internal, contract, contract_path="", case_id=""):
     # 契约里没有、但评审需要看的字段放在 _extra，不污染契约键
     used = {m["field"] for m in audit["mapped"]} | injected
     extra = {k: v for k, v in internal.items() if k not in used and not k.startswith("_")}
-    if extra:
+    if extra and not strict:
         result["_extra"] = extra
-    result["_contract_map"] = audit
+    if not strict:
+        result["_contract_map"] = audit
     return result, audit
 
 

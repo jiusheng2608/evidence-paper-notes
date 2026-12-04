@@ -158,7 +158,7 @@ python3 /skills/weekly-skill/scripts/citekit.py inspect --input /input
 
 | 文件 | 内容 |
 |---|---|
-| `result.json` | 契约字段 + `case_id` + `_contract_map`（映射依据）+ `_extra`（契约外但评审需要的） |
+| `result.json` | 契约字段 + `case_id`；允许额外字段时附 `_contract_map`（映射依据）与 `_extra`。状态枚举只作同类或降级映射，无法安全映射时写 `null` 并在审计中说明，绝不把失败映射成成功 |
 | `report.md` | 人类可读：引用定位表、双向一致性、去重依据、编号映射、问题清单、来源与限制 |
 | `references_normalized.bib` | 规范化、去重、按引用顺序排列的文献库 |
 | `references_formatted.md` | 目标规范渲染结果 |
