@@ -38,13 +38,13 @@ description: 定位并修复 LaTeX 工程编译问题，交付可编译、可复
 | 主文件 | 否 | 未指定时由 `detect_project.py` 判定 |
 | 引擎 | 否 | 未指定时按文档类与宏包推断，推断理由必须落盘 |
 | 模板/版式要求 | 否 | 来自题面或 `task.md`；有则作为合规检查项 |
-| 官方 contract | 否 | `/input/case.json`；存在时字段原样保留，不得覆盖 |
+| 官方 contract | 否 | `/input/case.json`；按 `output_contract` 声明的字段与类型生成结果 |
 
 ## 输出
 
 - `/app/output/project/` 下可继续编辑的 `.tex` 工程及其必要 `.bib`、图片和模板文件；保留相对结构；
 - `build/` 下的 `detect.json`、`assets.json`、`build.json`、`build/logs/*.log`、`parse.json`、`verify/verify.json`、渲染 PNG；
-- `result.json`：官方 contract 字段（逐字）+ `status` + 编译记录 + 诊断 + 产物 + 不确定性 + 改动记录；与官方同名的本地字段进 `local` 命名空间；
+- `result.json`：按官方 contract 映射的状态、编译记录、诊断与产物；严格契约不加入未声明字段；
 - `status` 取 `success` / `partial` / `failed`，语义见 `references/output-schema.md`。
 
 ## 运行闭环
@@ -137,8 +137,8 @@ python3 scripts/emit_result.py --build build/build.json --parse build/parse.json
 
 **contract 合并规则（硬性）**：
 
-1. `case.json` 的每个字段按原层级逐字保留；`output_contract` 作为不透明对象整体复制，绝不按本地 schema 重建。
-2. 本地字段与官方字段（顶层或 `output_contract` 内）同名时，本地值写入独立的 `local` 命名空间，**不覆盖官方值**。
+1. 若 `output_contract` 是 JSON Schema，则以 `properties` 为输出字段清单，把实测编译与核验结果逐字段映射；不把输入的 `case.json` 原样当成输出。其他未识别契约形态保留原值并列出假设。
+2. 严格 Schema 只输出声明字段及 `case_id`；宽松或未识别契约中，本地字段与输入字段同名时写入独立的 `local` 命名空间，**不覆盖输入值**。
 3. contract 缺失、JSON 损坏或根节点不是对象时，仍产出结果，但把原因写入 `contract_meta.error` 与 `assumptions`，不静默当作"没有 contract"。
 
 ## 错误分类（速查）

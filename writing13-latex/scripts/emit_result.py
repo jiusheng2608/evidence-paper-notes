@@ -212,6 +212,32 @@ def main():
     if local_ns:
         result["local"] = local_ns
 
+    # A JSON Schema contract describes the output fields; it is not itself
+    # output data. Project the measured values into its declared properties.
+    schema = nested.get("schema", nested) if isinstance(nested, dict) else None
+    if isinstance(schema, dict) and isinstance(schema.get("properties"), dict):
+        projected = {}
+        for name, spec in schema["properties"].items():
+            if name == "case_id":
+                value = result.get("case_id")
+            else:
+                value = local_items.get(name)
+            if name == "status" and isinstance(spec, dict) and isinstance(spec.get("enum"), list):
+                allowed = spec["enum"]
+                if value not in allowed:
+                    aliases = {"success": ("ok", "complete"),
+                               "partial": ("incomplete",),
+                               "failed": ("error", "stuck")}
+                    value = next((item for item in aliases.get(value, ()) if item in allowed), None)
+            if value is None and isinstance(spec, dict):
+                kind = spec.get("type")
+                value = [] if kind == "array" else ({} if kind == "object" else
+                         ("" if kind == "string" else None))
+            projected[name] = value
+        if "case_id" not in projected:
+            projected["case_id"] = result.get("case_id")
+        result = projected
+
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
