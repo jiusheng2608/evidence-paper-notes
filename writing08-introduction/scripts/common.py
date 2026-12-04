@@ -191,8 +191,9 @@ def nfkc(text: str) -> str:
 
 # ---------------------------------------------------------------- text loading
 def _read_pdf(path: Path) -> tuple[str, str, dict]:
-    """Return (text, method, meta). pypdf first, pdftotext as fallback."""
+    """Return (text, method, meta), retrying sparse pypdf extraction."""
     meta = {"pages": None}
+    pypdf_text = ""
     try:
         from pypdf import PdfReader  # type: ignore
 
@@ -201,9 +202,9 @@ def _read_pdf(path: Path) -> tuple[str, str, dict]:
         for page in reader.pages:
             pages.append(page.extract_text() or "")
         meta["pages"] = len(pages)
-        text = "\n\n".join(pages)
-        if text.strip():
-            return text, "pypdf", meta
+        pypdf_text = "\n\n".join(pages)
+        if len(pypdf_text.strip()) >= 200 * max(len(pages), 1):
+            return pypdf_text, "pypdf", meta
     except Exception as exc:  # noqa: BLE001
         meta["pypdf_error"] = type(exc).__name__
 
@@ -216,11 +217,13 @@ def _read_pdf(path: Path) -> tuple[str, str, dict]:
             )
             if proc.returncode == 0:
                 text = proc.stdout.decode("utf-8", errors="replace")
-                if text.strip():
+                if len(text.strip()) > len(pypdf_text.strip()):
                     return text, "pdftotext", meta
             meta["pdftotext_rc"] = proc.returncode
         except Exception as exc:  # noqa: BLE001
             meta["pdftotext_error"] = type(exc).__name__
+    if pypdf_text.strip():
+        return pypdf_text, "pypdf-sparse", meta
     return "", "unavailable", meta
 
 

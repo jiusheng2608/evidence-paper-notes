@@ -54,6 +54,8 @@ license: 仅用于本赛题提交与本地复核
 
 材料文件由 `case.json` 指向（也可能与 `case.json` 同目录）。支持 `.pdf` `.md` `.txt` `.json` `.tex` `.csv` `.docx`。
 
+PDF 先抽取全文；若 `pypdf` 的可读字符过少，脚本会尝试 `pdftotext` 并采用文本较完整的一份。若两者都很稀疏，检查扫描页或版面后再写作，不把稀疏抽取当成全文。双栏论文还要人工核对段落顺序、引用归属和图表文字。
+
 **`output_contract` 必须运行时读**：三个固定案例的字段名不可预知，`ledger_extract.py` 会把 `contract.declared` 原样存进 ledger，`render_output.py` 再逐键映射。任何写死 `introduction` / `related_work` 的做法都会在某个案例上返回空。
 
 ---
