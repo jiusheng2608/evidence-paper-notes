@@ -31,7 +31,7 @@ description: 修正多栏 PDF 的阅读顺序，并把每一块正文回链到�
 | 项目 | 约定 |
 |---|---|
 | 输入 | `/input/case.json`（含 `output_contract`）、`/input/task.md`；PDF 由平台提供，**没有预抽取的答案层** |
-| 资源 | `environment/resources.yaml` 声明真实可用的工具 |
+| 资源 | 使用案例实际提供的 `environment/resources.yaml`（若存在），并以运行环境中的命令探测为准 |
 | 工作区 | `/app/work`（页文本、渲染图、blocks 草稿） |
 | 交付 | `/app/output/result.json`（contract 全部字段 + `case_id`），必要时附 `blocks.json` |
 | 预算 | 64 次模型请求、900 秒、单次响应含推理 ≤16384 tokens |
@@ -43,8 +43,8 @@ description: 修正多栏 PDF 的阅读顺序，并把每一块正文回链到�
 
 1. 读 `/input/task.md` → 抄成 3–8 条清单写进 `/app/work/task_checklist.md`。
 2. 读 `/input/case.json` → 取 `case_id` 与 `output_contract`。
-3. 读 `environment/resources.yaml` → 确认提取/渲染/OCR 工具真实存在。
-4. 以上三步完成后才打开 PDF。
+3. 在 `/input` 中查找案例提供的 `environment/resources.yaml`；若没有，运行 `command -v pdftotext pdfinfo pdftoppm` 探测工具，并记录缺失项。不要假定 Skill 包内含该文件。
+4. 从 `/input/case.json`、`/input/task.md` 和 `/input` 实际文件清单确定目标 PDF，设置 `PDF` 为绝对路径。若有多个 PDF 且无法判定目标，先列出候选并交 `partial`，不要任选一个。以上三步完成后才打开 PDF。
 
 ## 二、工作流
 
@@ -119,7 +119,7 @@ python /skills/weekly-skill/scripts/extract_blocks.py "$PDF" \
 
 ```bash
 python /skills/weekly-skill/scripts/validate_result.py /app/output/result.json \
-  --case /input/case.json --pages /app/work/pages --pdf /input/paper.pdf \
+  --case /input/case.json --pages /app/work/pages --pdf "$PDF" \
   --output-dir /app/output
 ```
 
@@ -186,7 +186,7 @@ python /skills/weekly-skill/scripts/validate_result.py /app/output/result.json \
 
 ```bash
 python /skills/weekly-skill/scripts/init_result.py --case /input/case.json --out /app/output/result.json
-python /skills/weekly-skill/scripts/extract_blocks.py /input/paper.pdf \
+python /skills/weekly-skill/scripts/extract_blocks.py "$PDF" \
   --out /app/work/blocks.json --pages-dir /app/work/pages --diagnostics /app/work/layout_diagnostics.json
 # ……步骤 2-4：复核、映射……
 python /skills/weekly-skill/scripts/validate_result.py /app/output/result.json \
