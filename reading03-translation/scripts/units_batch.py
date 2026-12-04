@@ -32,9 +32,9 @@ from pathlib import Path
 BAD_FLAGS = {"source_gap", "oversized_unit", "sentence_fragment", "layout_ambiguous"}
 
 
-def is_clean(u):
-    return (u.get("unit_type", "body") == "body"
-            and not (BAD_FLAGS & set(u.get("issues") or [])))
+def is_clean(u, types=("body",), include_flagged=False):
+    return (u.get("unit_type", "body") in types
+            and (include_flagged or not (BAD_FLAGS & set(u.get("issues") or []))))
 
 
 def cmd_export(args):
@@ -47,12 +47,12 @@ def cmd_export(args):
 
     picked = []
     for u in units:
-        if is_clean(u) and not (u.get("target_text") or "").strip():
+        if is_clean(u, args.types, args.include_flagged) and not (u.get("target_text") or "").strip():
             picked.append(u)
         if len(picked) >= args.size:
             break
     if not picked:
-        print("ERROR: no clean untranslated body unit available", file=sys.stderr)
+        print("ERROR: no untranslated unit available for selected types/flags", file=sys.stderr)
         return 1
 
     prev = None
@@ -172,6 +172,10 @@ def main():
     e.add_argument("--size", type=int, default=6)
     e.add_argument("--out", required=True)
     e.add_argument("--batch-id")
+    e.add_argument("--types", nargs="+", default=["body"],
+                   help="unit types to export; default: body")
+    e.add_argument("--include-flagged", action="store_true",
+                   help="include units with source/layout flags after checking the PDF")
     e.set_defaults(func=cmd_export)
 
     a = sub.add_parser("apply")

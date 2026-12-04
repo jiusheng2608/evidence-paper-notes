@@ -120,6 +120,8 @@ python /skills/weekly-skill/scripts/units_batch.py apply \
 
 `apply` 拒绝缺项、多项、重复 id，先写临时文件再替换，失败不毁掉前几批。
 
+正文批次结束后，按任务范围检查所有未译单元。标题、节标题、图表说明和脚注若在翻译范围内，用 `export --types title heading caption footnote` 再分批翻译；公式只保留原符号并翻译可读文字。带 `source_gap` 等标记的单元先回 PDF 核对，必要时用 `export --include-flagged --types body caption` 单独处理，并在结果中保留原文残缺说明。不要因为默认导出器只选干净正文，就把其他必需单元静默跳过或把整篇说成已完成。
+
 **防止跨单元串译**：每批输出必须是 `{"units":[{"unit_id":"U-0007","target_text":"…"}, …]}`，条数与顺序与输入一致；不许把两段合成一条，也不许输出 Markdown 表格。
 
 逐段翻译时的七条（长段或疑难段才用）：术语照抄、数字原样、编号保留、缩写保留、否定不丢、限定不加强、不确定就标。
@@ -285,14 +287,15 @@ python /skills/weekly-skill/scripts/finalize_result.py \
 ## 七、最小示例（示意，非正式案例结果）
 
 ```bash
-python /skills/weekly-skill/scripts/extract_translation_units.py /input/paper.pdf \
+PDF=$(find /input -maxdepth 1 -type f -iname '*.pdf' | head -1)
+python /skills/weekly-skill/scripts/extract_translation_units.py "$PDF" \
   --out /app/work/units.json --glossary /app/work/glossary.json
 # ……定术语表、批量翻译……
 python /skills/weekly-skill/scripts/validate_translation.py /app/work/units.json \
   --glossary /app/work/glossary.json --case /input/case.json
 python /skills/weekly-skill/scripts/finalize_result.py \
   --input-dir /input --output-dir /app/output \
-  --units /app/work/units.json --glossary /app/work/glossary.json --pdf /input/paper.pdf
+  --units /app/work/units.json --glossary /app/work/glossary.json --pdf "$PDF"
 ```
 
 示意单元（仅说明字段）：
