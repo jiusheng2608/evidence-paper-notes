@@ -302,7 +302,18 @@ def map_contract(canonical: dict, contract: dict) -> tuple[dict, list[str]]:
     }
     result = {"case_id": canonical["case_id"]}
     unmapped = []
-    field_names = sorted(contract.keys()) if contract else DEFAULT_FIELDS
+    schema = contract.get("schema", contract) if isinstance(contract, dict) else {}
+    if isinstance(schema, dict) and isinstance(schema.get("properties"), dict):
+        specs = schema["properties"]
+        strict = schema.get("additionalProperties") is False
+    elif isinstance(contract, dict) and isinstance(contract.get("fields"), list):
+        specs = {str(x.get("name") or x.get("field")): x for x in contract["fields"]
+                 if isinstance(x, dict) and (x.get("name") or x.get("field"))}
+        strict = contract.get("additionalProperties") is False
+    else:
+        specs = contract if isinstance(contract, dict) else {}
+        strict = False
+    field_names = sorted(specs) if specs else DEFAULT_FIELDS
     for name in field_names:
         if name == "case_id":
             result["case_id"] = canonical["case_id"]
@@ -312,14 +323,26 @@ def map_contract(canonical: dict, contract: dict) -> tuple[dict, list[str]]:
             result[name] = None
             unmapped.append(name)
             continue
-        result[name] = slots.get(slot)
-    if "status" not in result:
+        value = slots.get(slot)
+        spec = specs.get(name)
+        if isinstance(spec, dict):
+            if spec.get("type") == "string" and isinstance(value, list):
+                value = "\n".join(map(str, value))
+            if slot == "status" and isinstance(spec.get("enum"), list):
+                enum = spec["enum"]
+                if value not in enum:
+                    aliases = {"ok": ("success", "complete"),
+                               "blocked": ("stuck", "failed"),
+                               "partial": ("incomplete",),}
+                    value = next((x for x in aliases.get(value, ()) if x in enum), None)
+        result[name] = value
+    if "status" not in result and not strict:
         result["status"] = canonical["status"]
     # the contract demands that a partial result identifies its limits, so the
     # key is added even when the declared contract does not list it
-    if "limits" not in result and canonical["status"] != "ok":
+    if "limits" not in result and canonical["status"] != "ok" and not strict:
         result["limits"] = canonical["limits"]
-    if unmapped:
+    if unmapped and not strict:
         result["_unmapped"] = unmapped
     return result, unmapped
 

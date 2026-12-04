@@ -179,9 +179,9 @@ python /skills/weekly-skill/scripts/render_output.py \
 
 ## 4. 输出字段
 
-`result.json` **只**包含：`case_id`、`output_contract` 声明的每个字段、`status`、必要时 `_unmapped`。其余全部放 `canonical.json`，这样即使契约是严格 schema 也能通过。
+`result.json` 包含 `case_id` 与 `output_contract` 声明的字段。JSON Schema 的 `properties` 才是字段清单；若 `additionalProperties: false`，不增加额外的 `status`、`limits` 或 `_unmapped`。其余记录放 `canonical.json`。
 
-字段映射规则（`render_output.py` 的 `FIELD_RULES`）：按字段名子串匹配到 13 个规范槽位之一（`introduction` / `related_work` / `research_gap` / `contributions` / `citations` / `sources` / `evidence` / `manuscript` / `uncertainty` / `changes` / `limits` / `status` / `case_id`）。匹配不上的字段写 `null` 并列入 `_unmapped`——**不猜、不硬塞**。`sources` 匹配 `sources` / `source` / `source_list` / `source_files` / `input_sources` / `sources_used` / `来源清单`；没有材料时写 `null`，**不写空数组冒充**。
+字段映射规则（`render_output.py` 的 `FIELD_RULES`）：按字段名子串匹配到 13 个规范槽位之一（`introduction` / `related_work` / `research_gap` / `contributions` / `citations` / `sources` / `evidence` / `manuscript` / `uncertainty` / `changes` / `limits` / `status` / `case_id`）。匹配不上的字段写 `null`，在宽松契约下列入 `_unmapped`——**不猜、不硬塞**。`sources` 匹配 `sources` / `source` / `source_list` / `source_files` / `input_sources` / `sources_used` / `来源清单`；没有材料时写 `null`，**不写空数组冒充**。
 
 `status` 取值：`ok`（无 error）/ `partial`（有 error 但仍有可交付内容）/ `blocked`（`units == 0`，材料读不出）。`blocked` 由 `decide_status()` 单点决定，`result.json`、`canonical.json`、`limits` 三处同源。映射到 handoff manifest 时必须转成 `partial` / `failed` / `stuck`——`complete` 会被枚举拒收，`success` 会直接 schema 校验失败。
 
