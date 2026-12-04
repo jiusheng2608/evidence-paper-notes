@@ -43,6 +43,7 @@ def main(argv=None):
     os.makedirs(args.out, exist_ok=True)
     pages = os.path.join(args.work, "pages.json")
     claims = os.path.join(args.work, "claims.json")
+    previous_pages = load_json(pages, {}) if os.path.exists(pages) else None
 
     def write_stuck(stuck_at, summary, suggestion, kind):
         """Always leave a result.json behind, even when we stop early."""
@@ -57,24 +58,14 @@ def main(argv=None):
             "uncertainty": [{"kind": kind, "detail": summary}],
         })
 
-    if not os.path.exists(pages):
-        code, out, err = run("ingest.py", "--case", args.case, "--task", args.task,
-                             "--out", args.work, "--allow-missing")
-        print("[ingest] rc=%d %s" % (code, out.replace("\n", " ")[:400]))
-        if code == 3:
-            write_stuck("no_material",
-                        "No readable material was found for this case.",
-                        "Check case.json material paths against the actual /input layout.",
-                        "no_material")
-            return 3
-        if code == 4:
-            write_stuck("ocr_required",
-                        "Materials were read but carry no text layer (scanned PDF).",
-                        "Run OCR on the pages, then re-run ingest.py; do not guess content from pixels.",
-                        "ocr_required")
-            return 4
-    else:
-        print("[ingest] cached %s" % pages)
+    # Re-ingest on every run: a shared work directory can retain pages.json
+    # from a different case or from before the source PDF was replaced.
+    code, out, err = run("ingest.py", "--case", args.case, "--task", args.task,
+                         "--out", args.work, "--allow-missing")
+    print("[ingest] rc=%d %s" % (code, out.replace("\n", " ")[:400]))
+    if code not in (0, 3, 4):
+        print("[ingest] error: %s" % err[-400:])
+        return code
 
     # cached pages must be re-checked: an earlier ingest may have produced an
     # image-only document, and asking for claims on empty text would be a lie
@@ -92,6 +83,19 @@ def main(argv=None):
         write_stuck("no_material", "Cached pages.json contains no documents.",
                     "Re-run ingest.py against the real case.json.", "no_material")
         return 3
+
+    if previous_pages and os.path.exists(claims):
+        old_sources = [(d.get("file"), d.get("sha256"))
+                       for d in previous_pages.get("documents", [])]
+        new_sources = [(d.get("file"), d.get("sha256")) for d in docs]
+        if (previous_pages.get("case_id") != cached.get("case_id")
+                or old_sources != new_sources
+                or previous_pages.get("task_md") != cached.get("task_md")):
+            write_stuck("claims_stale",
+                        "The case, source material, or task changed after claims.json was authored.",
+                        "Review the new pages.json and rewrite claims.json for this case.",
+                        "claims_stale")
+            return 7
 
     if not os.path.exists(claims):
         write_stuck("claims_not_authored",

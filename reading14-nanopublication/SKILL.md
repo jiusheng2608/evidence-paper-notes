@@ -107,6 +107,8 @@ python scripts/validate.py --case /input/case.json --pages /app/work/pages.json 
 
 一键串联：`python scripts/run_case.py`（ingest → build → validate）。提前退出时（3/4/7）都会在 `/app/output/result.json` 留下 `status: stuck` 的记录与 `next_suggestion`，不会留下空目录。
 
+`run_case.py` 每次重新读取真实材料。若案例、任务或材料哈希已变，而 `/app/work/claims.json` 仍是旧稿，会停在 `claims_stale`；先按新 `pages.json` 重写断言，不能沿用前一个案例的定位。首次运行返回 `claims_not_authored` 后，请先读 `pages.json`，按任务范围选出证据充分的原文句，逐条写 `claims.json`（格式见 `references/claim-spec.md`），再运行一次。不要把首次停顿当作已完成交付。
+
 ## 输出必须诚实
 
 `result.json` 的 `status` 只能取 `success | partial | stuck | failed`：
